@@ -18,6 +18,7 @@ String jetForceManifest(String text, String base) {
     final m = jsonDecode(text) as Map<String, dynamic>;
     m['id'] = base;
     m['start_url'] = base;
+    m['scope'] = base;
     return jsonEncode(m);
   } catch (_) {
     return text;
