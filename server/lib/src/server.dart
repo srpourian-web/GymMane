@@ -306,6 +306,12 @@ class GymManeServer {
   Future<void> _serve(HttpRequest req, Space space, String rest) async {
     final res = req.response;
     if (rest == '/api/health') return _json(res, {'ok': true});
+    // When Jet Force SSO is configured, never leave an unpassworded legacy
+    // root/person space publicly accessible beside the SSO user spaces.
+    if (config.jetForceEnabled && !space.requireSession && space.password == null) {
+      res.statusCode = HttpStatus.notFound;
+      return;
+    }
     if (rest == '/login' && req.method == 'POST' && !space.requireSession) return _login(req, space);
     if (rest == '/logout') {
       final oldSession = _cookieValue(req, space.cookie);
