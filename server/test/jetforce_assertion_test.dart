@@ -73,7 +73,7 @@ void main() {
     parts[1] = b64(utf8.encode('{"iss":"https://j4c.ir"}'));
     expect(verifier.verify(parts.join('.')), isNull);
     expect(verifier.verify('not.a.jwt.extra'), isNull);
-    expect(verifier.verify('x' * 9000), isNull);
+    expect(verifier.verify(List.filled(9000, 'x').join()), isNull);
   });
 
   test('rejects malformed identity claims and duplicate jti', () {
