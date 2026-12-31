@@ -104,7 +104,7 @@ void main() {
     expect(status, HttpStatus.seeOther);
     final location = headers.value(HttpHeaders.locationHeader)!;
     expect(location, matches(RegExp(r'^/u/jf-[a-f0-9]{32}/$')));
-    final cookie = headers.value(HttpHeaders.setCookie)!;
+    final cookie = headers.value('set-cookie')!;
     expect(cookie, contains('gymmane-jf='));
     expect(cookie, contains('Path=$location'));
     expect(cookie, contains('HttpOnly'));
@@ -132,8 +132,8 @@ void main() {
     );
     final aPath = aHeaders.value(HttpHeaders.locationHeader)!;
     final bPath = bHeaders.value(HttpHeaders.locationHeader)!;
-    final aCookie = aHeaders.value(HttpHeaders.setCookie)!.split(';').first;
-    final bCookie = bHeaders.value(HttpHeaders.setCookie)!.split(';').first;
+    final aCookie = aHeaders.value('set-cookie')!.split(';').first;
+    final bCookie = bHeaders.value('set-cookie')!.split(';').first;
     expect(aPath, isNot(bPath));
 
     await call('PUT', '${aPath}api/state', body: '{"owner":"alice"}',
@@ -170,7 +170,7 @@ void main() {
       _assertion(subject: 'wp:logout', jti: 'ffffffffffffffffffffff'),
     );
     final path = headers.value(HttpHeaders.locationHeader)!;
-    final cookie = headers.value(HttpHeaders.setCookie)!.split(';').first;
+    final cookie = headers.value('set-cookie')!.split(';').first;
     final (out, _, _) = await call('GET', '${path}logout', headers: {'cookie': cookie});
     expect(out, HttpStatus.seeOther);
     final (after, _, _) = await call('GET', '${path}api/state', headers: {'cookie': cookie});
