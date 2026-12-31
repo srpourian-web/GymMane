@@ -1,0 +1,115 @@
+# JF-GYM-001 — Jet Force / GymMane Integration Plan
+
+**Status:** Implementation baseline; not a production deployment  
+**Target branch:** `jetforce-development`  
+**Repository:** `srpourian-web/GymMane`  
+**Owner approval:** Build the integration in the development branch only. Do not merge, deploy, or change the live WordPress site without a separate explicit approval.
+
+## 1. Accepted architecture
+
+- `j4c.ir` remains the identity, authentication, membership, and entitlement authority.
+- `gym.j4c.ir` hosts the GymMane web application on an independent Docker-capable server.
+- GymMane state, history, exercise media, and user training records remain on the GymMane server's persistent data volume.
+- GitHub stores source code and release history only.
+- The existing shared WordPress host acts as a lightweight access gateway. It must not proxy or store workout state or media.
+- Vercel is not a required component.
+
+## 2. Integration boundary
+
+The integration consists of two separately deployable components:
+
+1. A WordPress gateway plugin in this repository under `integrations/wordpress/jet-force-gateway/`. It will:
+   - require an authenticated WordPress user;
+   - ask the Jet Force membership/entitlement provider whether GymMane access is active;
+   - deny access by default if no entitlement provider is connected;
+   - create a short-lived signed assertion only after access is confirmed;
+   - submit the assertion to GymMane using an HTTPS browser POST, never a query-string token;
+   - keep the shared signing secret outside the repository, supplied through a server-side constant.
+2. A GymMane server extension. It will:
+   - validate the assertion signature, issuer, audience, issue time, expiry, subject, and one-time identifier;
+   - reject malformed, expired, wrong-audience, and replayed assertions;
+   - derive an opaque, non-PII per-user storage key from the issuer and subject;
+   - create or resolve a separate GymMane data space for that identity;
+   - issue a short-lived Secure, HttpOnly session cookie;
+   - never accept WordPress user-supplied paths or labels as filesystem paths.
+
+## 3. Assertion contract (version 1)
+
+The signed token is a compact HMAC-SHA256 JWT-like assertion.
+
+Required claims:
+
+- `iss`: exact configured Jet Force issuer.
+- `aud`: exact configured GymMane audience.
+- `sub`: stable opaque WordPress identity, namespaced by site; no email, phone, or display name.
+- `iat`: issue time in Unix seconds.
+- `exp`: expiry; target maximum lifetime 120 seconds.
+- `jti`: cryptographically random one-time identifier.
+
+The verifier must enforce a small clock-skew allowance, a strict maximum token size, constant-time signature comparison, and replay protection. Signing and verification secrets must be identical, high-entropy, environment-provided, and never committed.
+
+## 4. Per-user isolation
+
+- Each Jet Force identity maps to one deterministic opaque GymMane storage directory.
+- The directory key is derived using SHA-256 over a domain-separated issuer/subject value; raw WordPress IDs are not used as directory names.
+- User A must not be able to read or mutate User B's state, history, or media by changing URL paths, cookies, or API requests.
+- Existing manually configured GymMane users and password login must continue to work.
+- No user data may be written to WordPress, GitHub, or the shared hosting filesystem.
+
+## 5. Security and operational requirements
+
+- HTTPS is mandatory in production.
+- No shared secret, token, password, personal training record, or media file may enter Git.
+- Tokens must not appear in URLs, browser history, referrer headers, or application logs.
+- Session cookies must be Secure, HttpOnly, scoped to the user's GymMane path, and have a bounded lifetime.
+- Access is denied by default when the WordPress entitlement provider is absent or errors.
+- Membership revocation behavior and session lifetime must be documented and tested.
+- The GymMane server must use a persistent volume for all user data and must not expose its raw application port publicly.
+- Preserve the upstream GymMane license and required attribution notices.
+
+## 6. Implementation sequence
+
+### Phase A — Server-side authentication and isolation
+- Add assertion verification and replay protection.
+- Add dynamic, opaque per-user spaces without breaking current single-user or configured multi-person modes.
+- Add the browser POST exchange endpoint and short-lived session cookie.
+- Add tests for valid and invalid assertions, replay, expiry, audience/issuer mismatch, isolation, cookie flags, and existing password-login regression.
+
+### Phase B — WordPress gateway plugin
+- Add a minimal plugin with a fail-closed entitlement adapter.
+- Add a documented filter/interface for the Jet Force Membership Core entitlement provider.
+- Add a launch shortcode/block integration.
+- Add configuration documentation; never expose the secret in the WordPress admin UI or repository.
+- Test unauthenticated, non-entitled, provider-error, and entitled flows.
+
+### Phase C — Integration and deployment readiness
+- Verify the exact membership entitlement API before connecting the plugin to production membership data.
+- Test browser cookie behavior across `j4c.ir` and `gym.j4c.ir`.
+- Test logout, expiry, revocation window, account changes, and user-data isolation.
+- Prepare Docker and reverse-proxy deployment instructions.
+- Do not deploy until the independent server, DNS, TLS, persistent storage, backup, and restore process are confirmed.
+
+## 7. Explicitly out of scope
+
+- No changes to the upstream `main` branch.
+- No merge or production deployment.
+- No live WordPress plugin installation or activation.
+- No purchase of a VPS or change to DNS.
+- No storage of workout data in WordPress or GitHub.
+- No Vercel dependency.
+- No assumption that a WordPress login alone grants a paid GymMane entitlement.
+
+## 8. Acceptance criteria
+
+The integration is not complete until automated tests demonstrate:
+
+1. A valid, unexpired assertion creates a session for exactly one opaque user space.
+2. Invalid signatures, expired tokens, wrong issuer/audience, malformed claims, and replayed identifiers are rejected.
+3. Two users receive isolated state and media storage.
+4. The session cookie has the required security attributes and bounded lifetime.
+5. Existing GymMane login and configured multi-person behavior remain functional.
+6. The WordPress gateway denies access by default until the real Jet Force entitlement provider is connected.
+7. No secret or user training data is present in the repository.
+8. A documented deployment and rollback procedure exists.
+
+**Current blocker:** the exact Jet Force Membership Core entitlement API and the independent GymMane server/DNS details must be verified before production integration.
