@@ -24,10 +24,7 @@ class Person {
     for (final ch in label.toLowerCase().split('')) {
       out.write(_plain[ch] ?? ch);
     }
-    return out
-        .toString()
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-        .replaceAll(RegExp(r'^-+|-+$'), '');
+    return out.toString().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
   }
 }
 
@@ -41,7 +38,30 @@ class Config {
     required this.password,
     required this.keepDays,
     this.people = const [],
-  });
+    this.jetForceSecret,
+    this.jetForceIssuer,
+    this.jetForceAudience,
+  }) {
+    final values = [jetForceSecret, jetForceIssuer, jetForceAudience];
+    if (values.any((v) => v != null) && values.any((v) => v == null)) {
+      throw FormatException('GYMMANE_JF_SECRET, GYMMANE_JF_ISSUER and GYMMANE_JF_AUDIENCE must be configured together.');
+    }
+    if (jetForceSecret != null && jetForceSecret!.length < 32) {
+      throw FormatException('GYMMANE_JF_SECRET must contain at least 32 characters.');
+    }
+    if (jetForceIssuer != null) {
+      final uri = Uri.tryParse(jetForceIssuer!);
+      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.path.isNotEmpty && uri.path != '/') {
+        throw FormatException('GYMMANE_JF_ISSUER must be an HTTPS origin, such as https://j4c.ir.');
+      }
+    }
+    if (jetForceAudience != null) {
+      final uri = Uri.tryParse(jetForceAudience!);
+      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.path.isNotEmpty && uri.path != '/') {
+        throw FormatException('GYMMANE_JF_AUDIENCE must be an HTTPS origin, such as https://gym.j4c.ir.');
+      }
+    }
+  }
 
   final int port;
   final String host;
@@ -51,6 +71,11 @@ class Config {
   final String? password;
   final int keepDays;
   final List<Person> people;
+  final String? jetForceSecret;
+  final String? jetForceIssuer;
+  final String? jetForceAudience;
+
+  bool get jetForceEnabled => jetForceSecret != null;
 
   factory Config.fromEnvironment([Map<String, String>? env]) {
     final e = env ?? Platform.environment;
@@ -71,6 +96,9 @@ class Config {
       password: read('GYMMANE_PASSWORD'),
       keepDays: max(0, int.tryParse(read('GYMMANE_KEEP_DAYS') ?? '') ?? 30),
       people: parsePeople(read('GYMMANE_PEOPLE')),
+      jetForceSecret: read('GYMMANE_JF_SECRET'),
+      jetForceIssuer: read('GYMMANE_JF_ISSUER'),
+      jetForceAudience: read('GYMMANE_JF_AUDIENCE'),
     );
   }
 
