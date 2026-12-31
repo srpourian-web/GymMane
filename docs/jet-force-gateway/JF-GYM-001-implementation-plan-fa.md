@@ -1,6 +1,6 @@
 # JF-GYM-001 — Jet Force / GymMane Integration Plan
 
-**Status:** Implementation baseline; not a production deployment  
+**Status:** Server-side SSO core implemented in development branch; integration tests added, CI execution still pending; not a production deployment  
 **Target branch:** `jetforce-development`  
 **Repository:** `srpourian-web/GymMane`  
 **Owner approval:** Build the integration in the development branch only. Do not merge, deploy, or change the live WordPress site without a separate explicit approval.
@@ -70,16 +70,29 @@ The verifier must enforce a small clock-skew allowance, a strict maximum token s
 ## 6. Implementation sequence
 
 ### Phase A — Server-side authentication and isolation
-- Add assertion verification and replay protection.
-- Add dynamic, opaque per-user spaces without breaking current single-user or configured multi-person modes.
-- Add the browser POST exchange endpoint and short-lived session cookie.
-- Add tests for valid and invalid assertions, replay, expiry, audience/issuer mismatch, isolation, cookie flags, and existing password-login regression.
+
+**Implemented on `jetforce-development`:**
+- HS256 assertion verification with strict issuer/audience, issue/expiry, algorithm, subject, and JTI validation.
+- Durable replay cache in the GymMane data directory; server startup fails closed if the cache cannot be read.
+- HTTPS-only browser POST exchange at `/auth/jetforce`, exact Origin validation, and no assertion in the URL.
+- Opaque deterministic per-user data spaces under `GYMMANE_DATA/jetforce/<opaque-key>`.
+- Random server-side sessions with Secure, HttpOnly, SameSite=Lax cookies scoped to each user's path; session lifetime is two hours.
+- State, history, media, and optional sync storage are separated by user.
+- Existing password and configured multi-person routes are retained.
+
+**Still required before Phase A acceptance:**
+- Run the full Dart test suite in GitHub Actions and fix any failures.
+- Add regression tests confirming existing password and configured multi-person flows remain unchanged.
+- Review reverse-proxy trust for `X-Forwarded-Proto`; only a trusted TLS-terminating proxy may set it.
+- Add a production rate-limit / operational alert policy for failed exchanges and storage errors.
 
 ### Phase B — WordPress gateway plugin
 - Add a minimal plugin with a fail-closed entitlement adapter.
 - Add a documented filter/interface for the Jet Force Membership Core entitlement provider.
 - Add a launch shortcode/block integration.
-- Add configuration documentation; never expose the secret in the WordPress admin UI or repository.
+- Generate assertions matching the server contract: `iss`, `aud`, opaque `sub`, `iat`, `exp` (maximum 120 seconds), and random `jti`.
+- Submit the assertion using a browser POST to `https://gym.j4c.ir/auth/jetforce`.
+- Configure the same high-entropy secret in WordPress server configuration and GymMane environment; never expose it in the admin UI or repository.
 - Test unauthenticated, non-entitled, provider-error, and entitled flows.
 
 ### Phase C — Integration and deployment readiness
@@ -99,7 +112,17 @@ The verifier must enforce a small clock-skew allowance, a strict maximum token s
 - No Vercel dependency.
 - No assumption that a WordPress login alone grants a paid GymMane entitlement.
 
-## 8. Acceptance criteria
+## 8. Server configuration
+
+Set these environment variables only on the independent GymMane server:
+
+- `GYMMANE_JF_SECRET`: high-entropy shared secret, at least 32 characters; never commit it.
+- `GYMMANE_JF_ISSUER=https://j4c.ir`.
+- `GYMMANE_JF_AUDIENCE=https://gym.j4c.ir`.
+
+All three must be configured together. The exchange endpoint rejects requests unless the trusted reverse proxy reports HTTPS and the browser Origin matches the configured issuer. Assertions are sent as a form field named `assertion` or as JSON `{"assertion":"..."}` in a POST body. Successful exchange returns HTTP 303 and sets a path-scoped session cookie. The session lasts two hours; entitlement revocation therefore takes effect no later than session expiry unless the user logs out.
+
+## 9. Acceptance criteria
 
 The integration is not complete until automated tests demonstrate:
 
@@ -111,5 +134,7 @@ The integration is not complete until automated tests demonstrate:
 6. The WordPress gateway denies access by default until the real Jet Force entitlement provider is connected.
 7. No secret or user training data is present in the repository.
 8. A documented deployment and rollback procedure exists.
+9. Existing GymMane password login and configured multi-person behavior pass regression tests.
+10. The production reverse proxy is trusted to set `X-Forwarded-Proto`; clients cannot reach the app port directly.
 
 **Current blocker:** the exact Jet Force Membership Core entitlement API and the independent GymMane server/DNS details must be verified before production integration.
