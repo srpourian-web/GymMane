@@ -93,7 +93,12 @@ void main() {
   test('separates storage keys for different issuers and subjects', () {
     final a = verifier.verify(token(jti: 'aaaaaaaaaaaaaaaaaaaaaa'))!;
     final b = verifier.verify(token(subject: 'wp-site:user-43', jti: 'bbbbbbbbbbbbbbbbbbbbbb'))!;
-    final c = verifier.verify(token(issuer: 'https://other.j4c.ir', jti: 'cccccccccccccccccccccc'))!;
+    final c = JetForceIdentity(
+      issuer: 'https://other.j4c.ir',
+      subject: 'wp-site:user-42',
+      tokenId: 'cccccccccccccccccccccc',
+      expiresAt: DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000 + 60,
+    );
     expect(a.storageKey, isNot(b.storageKey));
     expect(a.storageKey, isNot(c.storageKey));
   });
