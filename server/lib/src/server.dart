@@ -563,7 +563,7 @@ class GymManeServer {
       final active = Map<String, int>.from(verifier.usedTokenIds)..removeWhere((_, expiry) => expiry <= now);
       final tmp = File('${_replayFile.path}.tmp');
       await tmp.writeAsString(jsonEncode(active), flush: true);
-      if (await _replayFile.exists()) await _replayFile.delete();
+      if (Platform.isWindows && await _replayFile.exists()) await _replayFile.delete();
       await tmp.rename(_replayFile.path);
     });
     _replayTail = next.catchError((Object _) {});
