@@ -49,17 +49,22 @@ class Config {
     if (jetForceSecret != null && jetForceSecret!.length < 32) {
       throw FormatException('GYMMANE_JF_SECRET must contain at least 32 characters.');
     }
-    if (jetForceIssuer != null) {
-      final uri = Uri.tryParse(jetForceIssuer!);
-      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.path.isNotEmpty && uri.path != '/') {
-        throw FormatException('GYMMANE_JF_ISSUER must be an HTTPS origin, such as https://j4c.ir.');
-      }
+    bool isHttpsOrigin(String value) {
+      final uri = Uri.tryParse(value);
+      return uri != null &&
+          uri.scheme == 'https' &&
+          uri.host.isNotEmpty &&
+          (uri.path.isEmpty || uri.path == '/') &&
+          !uri.hasQuery &&
+          !uri.hasFragment &&
+          uri.userInfo.isEmpty;
     }
-    if (jetForceAudience != null) {
-      final uri = Uri.tryParse(jetForceAudience!);
-      if (uri == null || uri.scheme != 'https' || uri.host.isEmpty || uri.path.isNotEmpty && uri.path != '/') {
-        throw FormatException('GYMMANE_JF_AUDIENCE must be an HTTPS origin, such as https://gym.j4c.ir.');
-      }
+
+    if (jetForceIssuer != null && !isHttpsOrigin(jetForceIssuer!)) {
+      throw FormatException('GYMMANE_JF_ISSUER must be an HTTPS origin, such as https://j4c.ir.');
+    }
+    if (jetForceAudience != null && !isHttpsOrigin(jetForceAudience!)) {
+      throw FormatException('GYMMANE_JF_AUDIENCE must be an HTTPS origin, such as https://gym.j4c.ir.');
     }
   }
 
