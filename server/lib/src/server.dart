@@ -228,6 +228,10 @@ class GymManeServer {
         await _routeJetForce(req, path);
         return;
       }
+      if (config.jetForceEnabled && path != '/api/health') {
+        res.statusCode = HttpStatus.notFound;
+        return;
+      }
       if (shared) {
         await _route(req, path);
         return;
