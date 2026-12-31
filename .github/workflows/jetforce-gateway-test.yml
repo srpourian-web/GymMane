@@ -6,6 +6,7 @@ on:
       - jetforce-development
     paths:
       - 'server/**'
+      - 'integrations/wordpress/jet-force-gateway/**'
       - 'packages/sync/**'
       - '.github/workflows/jetforce-gateway-test.yml'
   workflow_dispatch:
@@ -30,3 +31,16 @@ jobs:
       - name: Run server and gateway tests
         working-directory: server
         run: dart test
+
+  wordpress-plugin-lint:
+    name: WordPress gateway PHP lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+      - name: Check plugin syntax
+        run: php -l integrations/wordpress/jet-force-gateway/jet-force-gateway.php
