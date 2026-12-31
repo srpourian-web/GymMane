@@ -291,7 +291,7 @@ class GymManeServer {
     final rest = cut < 0 ? '' : path.substring(cut);
     if (rest.isEmpty) {
       res.statusCode = HttpStatus.movedPermanently;
-      res.headers.set(HttpHeaders.locationHeader, '${space.base}${req.uri.hasQuery ? '? ${req.uri.query}' : ''}'.replaceFirst('? ', '?'));
+      res.headers.set(HttpHeaders.locationHeader, '${space.base}${req.uri.hasQuery ? '?${req.uri.query}' : ''}');
       return;
     }
     await _serve(req, space, rest);
