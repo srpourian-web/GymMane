@@ -1,6 +1,6 @@
 # JF-GYM-001 — Jet Force / GymMane Integration Plan
 
-**Status:** Server-side SSO core implemented in development branch; integration tests added, CI execution still pending; not a production deployment  
+**Status:** Server-side SSO core implemented in development branch; Dart integration/regression tests passed in GitHub Actions (run 17); WordPress PHP syntax lint passed (run 18); not a production deployment  
 **Target branch:** `jetforce-development`  
 **Repository:** `srpourian-web/GymMane`  
 **Owner approval:** Build the integration in the development branch only. Do not merge, deploy, or change the live WordPress site without a separate explicit approval.
@@ -81,7 +81,7 @@ The verifier must enforce a small clock-skew allowance, a strict maximum token s
 - Existing password and configured multi-person routes are retained.
 
 **Still required before Phase A acceptance:**
-- Run the full Dart test suite in GitHub Actions and fix any failures.
+- Full Dart test suite passed in GitHub Actions run 17 (commit `ada54c648668d4f363cbd7f991a3ba40ae6fb859`).
 - Add regression tests confirming existing password and configured multi-person flows remain unchanged.
 - Review reverse-proxy trust for `X-Forwarded-Proto`; only a trusted TLS-terminating proxy may set it.
 - Add a production rate-limit / operational alert policy for failed exchanges and storage errors.
