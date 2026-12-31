@@ -308,11 +308,19 @@ class GymManeServer {
       res.statusCode = HttpStatus.seeOther;
       res.headers
         ..set('cache-control', 'no-store')
-        ..set(HttpHeaders.locationHeader, shared ? '/' : space.base);
+        ..set(HttpHeaders.locationHeader, space.requireSession ? config.jetForceIssuer! : (shared ? '/' : space.base));
       return;
     }
     if (!_authorized(req, space)) {
       if (rest.startsWith('/api/')) return _json(res, {'error': 'sign in'}, status: HttpStatus.unauthorized);
+      if (space.requireSession) {
+        res.statusCode = HttpStatus.unauthorized;
+        res.headers
+          ..contentType = ContentType.html
+          ..set('cache-control', 'no-store');
+        res.write('Your Jet Force session has expired. Return to Jet Force and open GymMane again.');
+        return;
+      }
       final last = rest.substring(rest.lastIndexOf('/') + 1);
       if (last.contains('.') && last != 'index.html') return _static(req, rest, space);
       if (req.method != 'GET' && req.method != 'HEAD') {
@@ -323,6 +331,12 @@ class GymManeServer {
     }
     if (rest.startsWith('/api/')) {
       res.headers.set('cache-control', 'no-store');
+      if (space.requireSession && {'PUT', 'POST', 'DELETE'}.contains(req.method)) {
+        final origin = req.headers.value('origin');
+        if (origin == null || Uri.tryParse(origin)?.origin != Uri.parse(config.jetForceAudience!).origin) {
+          return _json(res, {'error': 'origin denied'}, status: HttpStatus.forbidden);
+        }
+      }
       return _api(req, space, rest.substring(5));
     }
     await _static(req, rest, space);
@@ -544,13 +558,15 @@ class GymManeServer {
     if (!await _replayFile.exists()) return;
     try {
       final decoded = jsonDecode(await _replayFile.readAsString());
-      if (decoded is Map<String, dynamic>) {
-        final values = <String, int>{};
-        for (final entry in decoded.entries) {
-          if (entry.value is int) values[entry.key] = entry.value as int;
-        }
-        _jetForceVerifier!.restoreUsedTokenIds(values);
+      if (decoded is! Map<String, dynamic>) {
+        throw const FormatException('Replay cache must be a JSON object.');
       }
+      final values = <String, int>{};
+      for (final entry in decoded.entries) {
+        if (entry.value is! int) throw const FormatException('Replay cache entry is invalid.');
+        values[entry.key] = entry.value as int;
+      }
+      _jetForceVerifier!.restoreUsedTokenIds(values);
     } catch (_) {
       throw StateError('Jet Force replay cache is unreadable; refusing to start authentication.');
     }
