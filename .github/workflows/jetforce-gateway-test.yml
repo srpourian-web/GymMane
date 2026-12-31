@@ -1,0 +1,32 @@
+name: Jet Force gateway tests
+
+on:
+  push:
+    branches:
+      - jetforce-development
+    paths:
+      - 'server/**'
+      - 'packages/sync/**'
+      - '.github/workflows/jetforce-gateway-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server-tests:
+    name: Dart server tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Dart
+        uses: dart-lang/setup-dart@v1
+        with:
+          sdk: '3.11.5'
+      - name: Resolve dependencies
+        working-directory: server
+        run: dart pub get
+      - name: Run server and gateway tests
+        working-directory: server
+        run: dart test
