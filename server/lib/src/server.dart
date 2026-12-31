@@ -47,6 +47,12 @@ class Space {
   String? get token => _token;
 
   String createSession(int expiresAt) {
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+    _sessions.removeWhere((_, expiry) => expiry <= now);
+    if (_sessions.length >= 8) {
+      final oldest = _sessions.entries.reduce((a, b) => a.value <= b.value ? a : b).key;
+      _sessions.remove(oldest);
+    }
     final random = Random.secure();
     final raw = base64Url.encode(List<int>.generate(32, (_) => random.nextInt(256))).replaceAll('=', '');
     _sessions[_sessionDigest(raw)] = expiresAt;
