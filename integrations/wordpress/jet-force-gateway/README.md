@@ -31,17 +31,23 @@ GYMMANE_JF_AUDIENCE=https://gym.j4c.ir
 
 The GymMane server must be behind a trusted TLS reverse proxy. The proxy must set `X-Forwarded-Proto: https` and the raw app port must not be publicly reachable.
 
-## Membership adapter contract
+## Membership Core integration
 
-The shortcode calls:
+The gateway now registers its own adapter for the `jetforce_gymmane_has_access` filter and calls the real Membership Core API:
 
 ```php
-apply_filters('jetforce_gymmane_has_access', false, $user_id, $user)
+JFMC_Storage::has_access($user_id, 'gymmane')
 ```
 
-The default is always `false`. The actual Jet Force Membership Core integration must attach a callback that returns `true` only when the current account has an active GymMane entitlement. Provider errors, missing membership records, expired plans, and unknown states must all return `false`.
+Before using the gateway, open **Jet Force Membership → تنظیمات** and add an enabled service with these exact values:
 
-Do not connect this filter to a generic logged-in check. WordPress authentication alone is not proof of paid or otherwise eligible GymMane access.
+- Key: `gymmane`
+- Title: `GymMane`
+- Group: `specialized` (شش‌ماهه و Pro)
+- Enabled: yes
+- Price: `0` when access is included in the subscription plans
+
+The adapter denies access if Membership Core is missing, the service is missing/disabled, the group is not `specialized`, or the membership check throws an error. Membership Core remains the sole source of truth; a logged-in WordPress account alone is never enough.
 
 ## Use
 
