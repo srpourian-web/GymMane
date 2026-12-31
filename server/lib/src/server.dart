@@ -242,8 +242,28 @@ class GymManeServer {
 
   Future<void> _routeJetForce(HttpRequest req, String path) async {
     final parts = path.split('/').where((p) => p.isNotEmpty).toList();
-    if (parts.length < 2 || parts.first != 'u' ||
-        !RegExp(r'^jf-[a-f0-9]{32}
+    if (parts.length < 2 ||
+        parts.first != 'u' ||
+        !RegExp(r'^jf-[a-f0-9]{32}$').hasMatch(parts[1])) {
+      req.response.statusCode = HttpStatus.notFound;
+      return;
+    }
+    final space = _jetForceSpaces[parts[1]];
+    if (space == null) {
+      req.response.statusCode = HttpStatus.notFound;
+      return;
+    }
+    final marker = '/u/${parts[1]}';
+    final rest = path.length <= marker.length ? '' : path.substring(marker.length);
+    if (rest.isEmpty) {
+      req.response.statusCode = HttpStatus.movedPermanently;
+      req.response.headers.set(HttpHeaders.locationHeader, space.base);
+      return;
+    }
+    await _serve(req, space, rest);
+  }
+
+  Future<void> _route(HttpRequest req, String path) async {
     final res = req.response;
     final parts = path.split('/').where((p) => p.isNotEmpty).toList();
     final space = parts.isEmpty ? null : spaceOf(parts.first.toLowerCase());
@@ -271,7 +291,7 @@ class GymManeServer {
     final rest = cut < 0 ? '' : path.substring(cut);
     if (rest.isEmpty) {
       res.statusCode = HttpStatus.movedPermanently;
-      res.headers.set(HttpHeaders.locationHeader, '${space.base}${req.uri.hasQuery ? '?${req.uri.query}' : ''}');
+      res.headers.set(HttpHeaders.locationHeader, '${space.base}${req.uri.hasQuery ? '? ${req.uri.query}' : ''}'.replaceFirst('? ', '?'));
       return;
     }
     await _serve(req, space, rest);
