@@ -62,6 +62,6 @@ The subject is derived with HMAC from the Jet Force issuer, WordPress site ID, a
 - The signing secret is server-side only and must not be committed.
 - The plugin intentionally has no settings page for the secret.
 - The GymMane endpoint enforces HTTPS and exact browser Origin.
-- The GymMane API enforces the configured GymMane Origin on state/media/sync writes.
+- The GymMane API enforces the configured GymMane Origin on state/media/sync writes. The WordPress launch form is protected by a WordPress nonce and entitlement is rechecked at launch time.
 - Sessions last two hours; entitlement revocation is therefore reflected no later than session expiry unless the user logs out.
 - The plugin must not be activated before the Membership Core entitlement adapter is implemented and tested.
