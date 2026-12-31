@@ -97,6 +97,15 @@ void main() {
     temp.deleteSync(recursive: true);
   });
 
+  test('does not expose the legacy root space when Jet Force SSO is enabled', () async {
+    final (home, _, _) = await call('GET', '/');
+    expect(home, HttpStatus.notFound);
+    final (state, _, _) = await call('GET', '/api/state');
+    expect(state, HttpStatus.notFound);
+    final (health, _, _) = await call('GET', '/api/health');
+    expect(health, HttpStatus.ok);
+  });
+
   test('exchanges a valid assertion for a scoped secure session', () async {
     final (status, _, headers) = await exchange(
       _assertion(subject: 'wp:1001', jti: 'abcdefghijklmnopqrstuv'),
