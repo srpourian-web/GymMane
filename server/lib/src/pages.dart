@@ -10,7 +10,7 @@ String personalPage(String html, Person person) => html
     .replaceFirst('<title>GymMane</title>', '<title>GymMane · ${_esc(person.display)}</title>');
 
 String jetForcePage(String html, String base) => html.replaceFirst(
-    RegExp(r'<base href="[^"]*"\\s*/?>'),
+    RegExp(r'<base href="[^"]*"\s*/?>'),
     '<base href="$base">\\n  <meta name="gymmane-account" content="jet-force">');
 
 String jetForceManifest(String text, String base) {
