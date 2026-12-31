@@ -118,7 +118,7 @@ void main() {
       'PUT',
       '${location}api/state',
       body: '{"owner":"one"}',
-      headers: {'cookie': raw, 'content-type': 'application/json'},
+      headers: {'cookie': raw, 'content-type': 'application/json', 'origin': audience},
     );
     expect(writeStatus, HttpStatus.ok);
   });
@@ -137,7 +137,7 @@ void main() {
     expect(aPath, isNot(bPath));
 
     await call('PUT', '${aPath}api/state', body: '{"owner":"alice"}',
-        headers: {'cookie': aCookie, 'content-type': 'application/json'});
+        headers: {'cookie': aCookie, 'content-type': 'application/json', 'origin': audience});
     final (bStateStatus, _, _) = await call('GET', '${bPath}api/state', headers: {'cookie': bCookie});
     expect(bStateStatus, HttpStatus.noContent);
     final (crossStatus, _, _) = await call('GET', '${bPath}api/state', headers: {'cookie': aCookie});
@@ -163,6 +163,22 @@ void main() {
       origin: 'https://attacker.example',
     );
     expect(wrongOrigin, HttpStatus.forbidden);
+  });
+
+
+  test('rejects cross-origin writes even with a valid session cookie', () async {
+    final (_, _, headers) = await exchange(
+      _assertion(subject: 'wp:csrf', jti: 'gggggggggggggggggggggg'),
+    );
+    final path = headers.value(HttpHeaders.locationHeader)!;
+    final cookie = headers.value('set-cookie')!.split(';').first;
+    final (status, _, _) = await call(
+      'PUT',
+      '${path}api/state',
+      body: '{"should":"not-write"}',
+      headers: {'cookie': cookie, 'content-type': 'application/json', 'origin': issuer},
+    );
+    expect(status, HttpStatus.forbidden);
   });
 
   test('logout revokes the server-side session', () async {
