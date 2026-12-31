@@ -9,6 +9,21 @@ String personalPage(String html, Person person) => html
         '<base href="/${person.name}/">\n  <meta name="gymmane-person" content="${person.name}">')
     .replaceFirst('<title>GymMane</title>', '<title>GymMane · ${_esc(person.display)}</title>');
 
+String jetForcePage(String html, String base) => html.replaceFirst(
+    RegExp(r'<base href="[^"]*"\\s*/?>'),
+    '<base href="$base">\\n  <meta name="gymmane-account" content="jet-force">');
+
+String jetForceManifest(String text, String base) {
+  try {
+    final m = jsonDecode(text) as Map<String, dynamic>;
+    m['id'] = base;
+    m['start_url'] = base;
+    return jsonEncode(m);
+  } catch (_) {
+    return text;
+  }
+}
+
 String personalManifest(String text, Person person) {
   try {
     final m = jsonDecode(text) as Map<String, dynamic>;
