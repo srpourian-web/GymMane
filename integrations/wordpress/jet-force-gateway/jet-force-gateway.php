@@ -23,6 +23,33 @@ final class JF_GymMane_Gateway {
         add_shortcode(self::SHORTCODE, [self::class, 'render_shortcode']);
         add_action('admin_post_' . self::ACTION, [self::class, 'handle_launch']);
         add_action('admin_post_nopriv_' . self::ACTION, [self::class, 'handle_launch']);
+        add_filter('jetforce_gymmane_has_access', [self::class, 'membership_core_has_access'], 10, 3);
+    }
+
+    /**
+     * Connect the gateway to the installed Jet Force Membership Core.
+     * GymMane must exist as an enabled service in the specialized group.
+     * The Membership Core remains the sole source of entitlement truth.
+     */
+    public static function membership_core_has_access($granted, $user_id, $user): bool {
+        if (!class_exists('JFMC_Storage') ||
+            !is_callable(['JFMC_Storage', 'find_service']) ||
+            !is_callable(['JFMC_Storage', 'has_access'])) {
+            return false;
+        }
+
+        try {
+            $service = JFMC_Storage::find_service('gymmane');
+            if (!is_array($service) ||
+                empty($service['enabled']) ||
+                ($service['group'] ?? '') !== 'specialized') {
+                return false;
+            }
+
+            return (bool) JFMC_Storage::has_access(absint($user_id), 'gymmane');
+        } catch (Throwable $error) {
+            return false;
+        }
     }
 
     /**
